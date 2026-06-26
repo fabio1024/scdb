@@ -534,7 +534,10 @@ async function loadSheet(sheetName, callback){
 async function postSheet(sheetName, action, payload){
   setSyncStatus('loading','保存中...');
   try{
-    await fetch(API,{method:'POST',body:JSON.stringify({sheet:sheetName,action,...payload})});
+    var params = '?action=' + action + '&sheet=' + sheetName;
+    if(payload.data) params += '&data=' + encodeURIComponent(JSON.stringify(payload.data));
+    if(payload.id) params += '&id=' + encodeURIComponent(payload.id);
+    await fetch(API + params);
     setSyncStatus('ok','已保存 ✓');
     showToast('已保存到 Google Sheets ✓');
   }catch(e){
