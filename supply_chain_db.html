@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ffffff">
+<title>供应链数据库</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#ffffff;--bg2:#f5f5f5;--bg3:#efefef;
+  --text:#111111;--text2:#666666;--text3:#999999;
+  --border:#e0e0e0;--border2:#cccccc;
+  --accent:#111111;--accent-bg:#f0f0f0;
+  --success:#1a7f4b;--success-bg:#eaf5ef;
+  --warning:#9a6200;--warning-bg:#fef7e0;
+  --danger:#c0392b;--danger-bg:#fdf0ef;
+  --info:#1a5fa8;--info-bg:#eaf1fb;
+  --radius:10px;--radius-sm:6px;
+  --shadow:0 1px 3px rgba(0,0,0,0.08);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1a1a1a;--bg2:#252525;--bg3:#2f2f2f;
+    --text:#f0f0f0;--text2:#aaaaaa;--text3:#777777;
+    --border:#333333;--border2:#444444;
+    --accent:#f0f0f0;--accent-bg:#2a2a2a;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue',sans-serif;background:var(--bg);color:var(--text);font-size:15px;min-height:100vh}
+a{color:inherit;text-decoration:none}
+
+/* Header */
+.header{position:sticky;top:0;z-index:100;background:var(--bg);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;justify-content:space-between;height:52px}
+.header-title{font-size:16px;font-weight:600}
+.header-sub{font-size:11px;color:var(--text3);margin-top:1px}
+.sync-indicator{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--success);flex-shrink:0}
+.sync-dot.loading{background:var(--warning);animation:pulse 1s infinite}
+.sync-dot.error{background:var(--danger)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* Tab bar */
+.tabbar{position:sticky;top:52px;z-index:99;background:var(--bg);border-bottom:1px solid var(--border);display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tabbar::-webkit-scrollbar{display:none}
+.tab-btn{flex-shrink:0;padding:10px 14px;font-size:13px;color:var(--text2);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--text);font-weight:500}
+.tab-icon{font-size:18px;line-height:1}
+
+/* Main content */
+.main{padding:16px;max-width:720px;margin:0 auto;padding-bottom:80px}
+
+/* Panels */
+.panel{display:none}.panel.active{display:block}
+
+/* Cards */
+.card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.card-title{font-size:15px;font-weight:600;line-height:1.3}
+.card-sub{font-size:12px;color:var(--text2);margin-top:3px}
+.card-actions{display:flex;gap:6px;flex-shrink:0}
+.card-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.meta-chip{font-size:12px;color:var(--text2)}
+.meta-chip strong{color:var(--text)}
+
+/* Tags */
+.tag{display:inline-block;font-size:11px;font-weight:500;padding:3px 8px;border-radius:20px;margin-right:4px}
+.tag-green{background:var(--success-bg);color:var(--success)}
+.tag-amber{background:var(--warning-bg);color:var(--warning)}
+.tag-red{background:var(--danger-bg);color:var(--danger)}
+.tag-blue{background:var(--info-bg);color:var(--info)}
+.tag-gray{background:var(--bg3);color:var(--text2)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border-radius:var(--radius-sm);font-size:14px;font-weight:500;cursor:pointer;border:1px solid var(--border2);background:var(--bg);color:var(--text);transition:background .15s}
+.btn:active{background:var(--bg3)}
+.btn-primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn-primary:active{opacity:.8}
+.btn-icon{padding:8px;min-width:36px;min-height:36px}
+.btn-danger{color:var(--danger);border-color:transparent;background:none}
+.btn-sm{padding:6px 12px;font-size:13px}
+.fab{position:fixed;bottom:24px;right:20px;width:54px;height:54px;border-radius:50%;background:var(--text);color:var(--bg);font-size:26px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,0.2);z-index:200}
+
+/* Section header */
+.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.section-title{font-size:17px;font-weight:600}
+
+/* Search */
+.search-row{display:flex;gap:8px;margin-bottom:14px}
+.search-input{flex:1;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg2);color:var(--text);font-size:14px}
+.search-input::placeholder{color:var(--text3)}
+select.filter{padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg2);color:var(--text);font-size:13px}
+
+/* Forms */
+.form-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.form-title{font-size:15px;font-weight:600;margin-bottom:14px}
+.form-section-label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.form-row.full{grid-template-columns:1fr}
+.form-row.cols3{grid-template-columns:1fr 1fr 1fr}
+.form-group{display:flex;flex-direction:column;gap:5px}
+label.field-label{font-size:12px;color:var(--text2);font-weight:500}
+input.field,select.field,textarea.field{padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:14px;width:100%;-webkit-appearance:none}
+textarea.field{min-height:72px;resize:vertical;line-height:1.5}
+.form-actions{display:flex;gap:10px;margin-top:16px}
+
+/* Stats grid */
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+.stat-card{background:var(--bg2);border-radius:var(--radius);padding:14px}
+.stat-label{font-size:12px;color:var(--text2)}
+.stat-val{font-size:26px;font-weight:700;margin-top:4px}
+
+/* AI */
+.ai-chat{background:var(--bg2);border-radius:var(--radius);padding:14px;margin-bottom:12px;min-height:180px;max-height:320px;overflow-y:auto}
+.ai-msg{margin-bottom:10px;font-size:14px;line-height:1.6}
+.ai-msg.user{text-align:right}
+.bubble{display:inline-block;padding:10px 14px;border-radius:var(--radius);max-width:88%}
+.ai-msg.user .bubble{background:var(--text);color:var(--bg)}
+.ai-msg.bot .bubble{background:var(--bg);border:1px solid var(--border)}
+.ai-input-row{display:flex;gap:8px;margin-bottom:16px}
+.ai-input{flex:1;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg2);color:var(--text);font-size:14px}
+.quick-btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Empty state */
+.empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:14px}
+.empty-icon{font-size:36px;margin-bottom:10px}
+
+/* Toast */
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 20px;border-radius:24px;font-size:13px;z-index:1000;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+
+@media(min-width:600px){
+  .form-row.cols3{grid-template-columns:1fr 1fr 1fr}
+  .stats-grid{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:400px){
+  .form-row.cols3{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">供应链数据库</div>
+  </div>
+  <div class="sync-indicator">
+    <div class="sync-dot loading" id="sync-dot"></div>
+    <span id="sync-msg">连接中...</span>
+  </div>
+</div>
+
+<div class="tabbar" id="tabbar">
+  <button class="tab-btn active" onclick="switchTab('products')">
+    <span class="tab-icon">📦</span><span>产品</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('customers')">
+    <span class="tab-icon">👥</span><span>客户</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('suppliers')">
+    <span class="tab-icon">🏭</span><span>供应商</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('purchase')">
+    <span class="tab-icon">🛒</span><span>采购</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('sales')">
+    <span class="tab-icon">🧾</span><span>销售</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('content')">
+    <span class="tab-icon">📝</span><span>内容</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('ai')">
+    <span class="tab-icon">🤖</span><span>AI</span>
+  </button>
+</div>
+
+<div class="main">
+
+<!-- 产品 -->
+<div class="panel active" id="panel-products">
+  <div class="section-header">
+    <div class="section-title">产品数据库</div>
+    <button class="btn btn-sm" onclick="loadSheet('Products',db=>{data.products=db;renderProducts();updateCatFilter()})">↻ 刷新</button>
+  </div>
+  <div class="search-row">
+    <input class="search-input" id="product-search" placeholder="搜索名称、品牌、SKU..." oninput="renderProducts()">
+    <select class="filter" id="product-filter-cat" onchange="renderProducts()"><option value="">全部</option></select>
+  </div>
+  <div id="product-list"></div>
+  <div id="product-form" style="display:none">
+    <div class="form-card">
+      <div class="form-title" id="product-form-title">新增产品</div>
+      <div class="form-section-label">基本信息</div>
+      <div class="form-row cols3">
+        <div class="form-group"><label class="field-label">SKU</label><input class="field" id="p-sku" placeholder="PS-001"></div>
+        <div class="form-group"><label class="field-label">品牌</label><input class="field" id="p-brand" placeholder="Perma-Sharp"></div>
+        <div class="form-group"><label class="field-label">产品名称</label><input class="field" id="p-name" placeholder="完整名称"></div>
+      </div>
+      <div class="form-row cols3">
+        <div class="form-group"><label class="field-label">分类</label><input class="field" id="p-category" placeholder="刀片、剃须皂"></div>
+        <div class="form-group"><label class="field-label">产地国家</label><input class="field" id="p-country" placeholder="德国"></div>
+        <div class="form-group"><label class="field-label">HS编码</label><input class="field" id="p-hs" placeholder="海关编码"></div>
+      </div>
+      <div class="form-section-label">采购信息</div>
+      <div class="form-row cols3">
+        <div class="form-group"><label class="field-label">供应商</label><input class="field" id="p-supplier" placeholder="供应商名称"></div>
+        <div class="form-group"><label class="field-label">MOQ</label><input class="field" id="p-moq" placeholder="最小起订量"></div>
+        <div class="form-group"><label class="field-label">采购价 (€)</label><input class="field" id="p-cost" type="number" placeholder="0.00"></div>
+      </div>
+      <div class="form-row cols3">
+        <div class="form-group"><label class="field-label">到岸成本 (€)</label><input class="field" id="p-landed" type="number" placeholder="0.00"></div>
+        <div class="form-group"><label class="field-label">零售价 (€)</label><input class="field" id="p-retail" type="number" placeholder="0.00"></div>
+        <div class="form-group"><label class="field-label">批发价 (€)</label><input class="field" id="p-wholesale" type="number" placeholder="0.00"></div>
+      </div>
+      <div class="form-section-label">库存 & 状态</div>
+      <div class="form-row cols3">
+        <div class="form-group"><label class="field-label">当前库存</label><input class="field" id="p-stock" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="field-label">可售库存</label><input class="field" id="p-avail" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="field-label">爆品等级</label>
+          <select class="field" id="p-rank"><option value="">未评级</option><option value="S">S — 爆款</option><option value="A">A — 畅销</option><option value="B">B — 稳定</option><option value="C">C — 一般</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">是否危险品</label><select class="field" id="p-hazard"><option value="否">否</option><option value="是">是</option></select></div>
+        <div class="form-group"><label class="field-label">CPNP状态</label><select class="field" id="p-cpnp"><option value="">未备案</option><option value="已备案">已备案</option><option value="进行中">进行中</option></select></div>
+      </div>
+      <div class="form-section-label">核心字段</div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">采购原因</label><textarea class="field" id="p-reason" placeholder="为什么采购这个产品？如：已销售400盒，需要补货"></textarea></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">需求来源</label><textarea class="field" id="p-source" placeholder="需求从哪里来的？如：淘宝客户张总指定采购"></textarea></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">备注</label><textarea class="field" id="p-notes" placeholder="其他备注信息"></textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="saveProduct()">保存到云端</button>
+        <button class="btn" onclick="hideForm('product')">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 客户 -->
+<div class="panel" id="panel-customers">
+  <div class="section-header">
+    <div class="section-title">客户数据库</div>
+    <button class="btn btn-sm" onclick="loadSheet('Customers',db=>{data.customers=db;renderCustomers()})">↻ 刷新</button>
+  </div>
+  <div class="search-row">
+    <input class="search-input" id="customer-search" placeholder="搜索客户名称、平台..." oninput="renderCustomers()">
+  </div>
+  <div id="customer-list"></div>
+  <div id="customer-form" style="display:none">
+    <div class="form-card">
+      <div class="form-title">新增客户</div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">客户姓名</label><input class="field" id="c-name" placeholder="如 张总"></div>
+        <div class="form-group"><label class="field-label">联系方式</label><input class="field" id="c-contact" placeholder="微信/手机/WhatsApp"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">主营平台</label><input class="field" id="c-platform" placeholder="淘宝、京东、线下"></div>
+        <div class="form-group"><label class="field-label">主营产品</label><input class="field" id="c-main-product" placeholder="刀片、剃须皂"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">平均采购金额 (€)</label><input class="field" id="c-avg-amount" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="field-label">平均采购周期 (天)</label><input class="field" id="c-avg-cycle" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">信用评级</label><select class="field" id="c-credit"><option value="A">A — 优质</option><option value="B">B — 良好</option><option value="C">C — 一般</option><option value="D">D — 谨慎</option></select></div>
+        <div class="form-group"><label class="field-label">最近采购日期</label><input class="field" id="c-last-order" type="date"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">生日</label><input class="field" id="c-birthday" type="date"></div>
+        <div class="form-group"><label class="field-label">利润贡献 (€)</label><input class="field" id="c-profit" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">喜好产品</label><input class="field" id="c-preferred" placeholder="客户偏好的产品类型或品牌"></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">备注 / 聊天记录</label><textarea class="field" id="c-notes" placeholder="重要沟通记录、偏好..."></textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="saveCustomer()">保存到云端</button>
+        <button class="btn" onclick="hideForm('customer')">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 供应商 -->
+<div class="panel" id="panel-suppliers">
+  <div class="section-header">
+    <div class="section-title">供应商数据库</div>
+    <button class="btn btn-sm" onclick="loadSheet('Suppliers',db=>{data.suppliers=db;renderSuppliers()})">↻ 刷新</button>
+  </div>
+  <div class="search-row">
+    <input class="search-input" id="supplier-search" placeholder="搜索供应商名称、国家..." oninput="renderSuppliers()">
+  </div>
+  <div id="supplier-list"></div>
+  <div id="supplier-form" style="display:none">
+    <div class="form-card">
+      <div class="form-title">新增供应商</div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">供应商名称</label><input class="field" id="s-name" placeholder="Natural HP srl"></div>
+        <div class="form-group"><label class="field-label">国家</label><input class="field" id="s-country" placeholder="意大利"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">联系人</label><input class="field" id="s-contact" placeholder="联系人姓名"></div>
+        <div class="form-group"><label class="field-label">WhatsApp</label><input class="field" id="s-whatsapp" placeholder="+39..."></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">邮箱</label><input class="field" id="s-email" placeholder="supplier@example.com"></div>
+        <div class="form-group"><label class="field-label">付款方式</label><input class="field" id="s-payment" placeholder="银行转账、PayPal"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">MOQ</label><input class="field" id="s-moq" placeholder="最小起订量"></div>
+        <div class="form-group"><label class="field-label">发货周期 (天)</label><input class="field" id="s-lead" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">支持OEM</label><select class="field" id="s-oem"><option value="否">否</option><option value="是">是</option></select></div>
+        <div class="form-group"><label class="field-label">支持ODM</label><select class="field" id="s-odm"><option value="否">否</option><option value="是">是</option></select></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">合作评分</label><select class="field" id="s-score"><option value="5">⭐⭐⭐⭐⭐ 优秀</option><option value="4">⭐⭐⭐⭐ 良好</option><option value="3">⭐⭐⭐ 一般</option><option value="2">⭐⭐ 较差</option><option value="1">⭐ 差</option></select></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">历史质量问题</label><textarea class="field" id="s-quality" placeholder="记录曾出现的质量问题..."></textarea></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">备注</label><textarea class="field" id="s-notes" placeholder="其他重要信息..."></textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="saveSupplier()">保存到云端</button>
+        <button class="btn" onclick="hideForm('supplier')">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 采购订单 -->
+<div class="panel" id="panel-purchase">
+  <div class="section-header">
+    <div class="section-title">采购订单</div>
+    <button class="btn btn-sm" onclick="loadSheet('PurchaseOrders',db=>{data.purchases=db;renderPurchases()})">↻ 刷新</button>
+  </div>
+  <div class="search-row">
+    <input class="search-input" id="purchase-search" placeholder="搜索订单号、供应商..." oninput="renderPurchases()">
+    <select class="filter" id="purchase-filter" onchange="renderPurchases()"><option value="">全部</option><option>待付款</option><option>已付款</option><option>运输中</option><option>已到货</option></select>
+  </div>
+  <div id="purchase-list"></div>
+  <div id="purchase-form" style="display:none">
+    <div class="form-card">
+      <div class="form-title">新增采购订单</div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">订单号</label><input class="field" id="po-number" placeholder="BU-202606-001"></div>
+        <div class="form-group"><label class="field-label">供应商</label><input class="field" id="po-supplier" placeholder="供应商名称"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">采购日期</label><input class="field" id="po-date" type="date"></div>
+        <div class="form-group"><label class="field-label">预计到货</label><input class="field" id="po-eta" type="date"></div>
+      </div>
+      <div class="form-row cols3">
+        <div class="form-group"><label class="field-label">采购金额 (€)</label><input class="field" id="po-amount" type="number" placeholder="0.00"></div>
+        <div class="form-group"><label class="field-label">运费 (€)</label><input class="field" id="po-freight" type="number" placeholder="0.00"></div>
+        <div class="form-group"><label class="field-label">重量 (kg)</label><input class="field" id="po-weight" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">付款状态</label><select class="field" id="po-pay-status"><option>待付款</option><option>已付款</option></select></div>
+        <div class="form-group"><label class="field-label">物流状态</label><select class="field" id="po-logistics"><option>备货中</option><option>运输中</option><option>已到货</option></select></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">关联产品</label><input class="field" id="po-skus" placeholder="Perma-Sharp x500, ARKO x200..."></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">采购原因</label><textarea class="field" id="po-reason" placeholder="为什么下这个采购单？"></textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="savePurchase()">保存到云端</button>
+        <button class="btn" onclick="hideForm('purchase')">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 销售订单 -->
+<div class="panel" id="panel-sales">
+  <div class="section-header">
+    <div class="section-title">销售订单</div>
+    <button class="btn btn-sm" onclick="loadSheet('SalesOrders',db=>{data.sales=db;renderSales()})">↻ 刷新</button>
+  </div>
+  <div class="search-row">
+    <input class="search-input" id="sales-search" placeholder="搜索客户名称、产品..." oninput="renderSales()">
+  </div>
+  <div id="sales-list"></div>
+  <div id="sales-form" style="display:none">
+    <div class="form-card">
+      <div class="form-title">新增销售订单</div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">客户名称</label><input class="field" id="so-customer" placeholder="客户姓名或公司"></div>
+        <div class="form-group"><label class="field-label">销售日期</label><input class="field" id="so-date" type="date"></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">购买产品</label><input class="field" id="so-products" placeholder="产品名称及数量"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">销售金额 (€)</label><input class="field" id="so-amount" type="number" placeholder="0.00"></div>
+        <div class="form-group"><label class="field-label">利润 (€)</label><input class="field" id="so-profit" type="number" placeholder="0.00"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">是否复购</label><select class="field" id="so-repurchase"><option>首购</option><option>复购</option></select></div>
+        <div class="form-group"><label class="field-label">预计再次采购</label><input class="field" id="so-next" type="date"></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">渠道</label><input class="field" id="so-channel" placeholder="淘宝、微信、线下"></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">备注</label><textarea class="field" id="so-notes" placeholder="客户反馈、特殊要求..."></textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="saveSales()">保存到云端</button>
+        <button class="btn" onclick="hideForm('sales')">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 内容 -->
+<div class="panel" id="panel-content">
+  <div class="section-header">
+    <div class="section-title">内容数据库</div>
+    <button class="btn btn-sm" onclick="loadSheet('Content',db=>{data.contents=db;renderContent()})">↻ 刷新</button>
+  </div>
+  <div class="search-row">
+    <input class="search-input" id="content-search" placeholder="搜索产品、平台..." oninput="renderContent()">
+    <select class="filter" id="content-filter" onchange="renderContent()"><option value="">全部</option><option>淘宝</option><option>京东</option><option>小红书</option><option>朋友圈</option><option>视频号</option><option>Instagram</option><option>TikTok</option></select>
+  </div>
+  <div id="content-list"></div>
+  <div id="content-form" style="display:none">
+    <div class="form-card">
+      <div class="form-title">新增内容</div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">关联产品</label><input class="field" id="ct-product" placeholder="产品名称或SKU"></div>
+        <div class="form-group"><label class="field-label">平台</label><select class="field" id="ct-platform"><option>淘宝</option><option>京东</option><option>小红书</option><option>朋友圈</option><option>视频号</option><option>招商文案</option><option>Instagram</option><option>TikTok</option><option>Facebook</option><option>LinkedIn</option></select></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">文案标题</label><input class="field" id="ct-title" placeholder="内容标题或文案摘要"></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">正文内容</label><textarea class="field" id="ct-body" style="min-height:100px" placeholder="完整文案内容..."></textarea></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="field-label">图片链接</label><input class="field" id="ct-img" placeholder="图片URL"></div>
+        <div class="form-group"><label class="field-label">视频链接</label><input class="field" id="ct-video" placeholder="视频URL"></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label class="field-label">客户评价</label><textarea class="field" id="ct-review" placeholder="真实客户评价摘录..."></textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="saveContent()">保存到云端</button>
+        <button class="btn" onclick="hideForm('content')">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI分析 -->
+<div class="panel" id="panel-ai">
+  <div class="stats-grid" id="ai-stats"></div>
+  <div class="section-header"><div class="section-title">🤖 AI商业大脑</div></div>
+  <div class="ai-chat" id="ai-chat-window">
+    <div class="ai-msg bot"><div class="bubble">你好，我是你的AI供应链助手。<br><br>数据来自你的 Google Sheets，实时读取。可以问我：<br>• 哪些产品利润最高？<br>• 哪些客户需要跟进？<br>• 库存有什么风险？<br>• 供应链整体健康度如何？</div></div>
+  </div>
+  <div class="ai-input-row">
+    <input class="ai-input" id="ai-input" placeholder="问我任何供应链问题..." onkeydown="if(event.key==='Enter')sendAI()">
+    <button class="btn btn-primary" onclick="sendAI()">发送</button>
+  </div>
+  <div style="font-size:12px;color:var(--text2);margin-bottom:10px;font-weight:600">快速分析</div>
+  <div class="quick-btns">
+    <button class="btn btn-sm" onclick="quickAsk('哪些产品利润最高？')">💰 利润最高</button>
+    <button class="btn btn-sm" onclick="quickAsk('哪些客户超过30天没有复购？')">⏰ 待跟进客户</button>
+    <button class="btn btn-sm" onclick="quickAsk('哪些产品库存低需要补货？')">📦 库存预警</button>
+    <button class="btn btn-sm" onclick="quickAsk('评分最高的供应商是谁？')">🏆 最佳供应商</button>
+    <button class="btn btn-sm" onclick="quickAsk('本月采购总金额是多少？')">📊 采购汇总</button>
+    <button class="btn btn-sm" onclick="quickAsk('给我一个整体供应链健康度报告')">🩺 健康报告</button>
+  </div>
+</div>
+
+</div><!-- end main -->
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="fabAction()" title="新增">＋</button>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbzGu66gpsXnpmVB9favY3GE3FGROuCi-ycGdmf2CQu-wHs6YKqnnaroptkmAoR5sqr4/exec';
+let currentTab = 'products';
+let editing = {};
+const data = {products:[],customers:[],suppliers:[],purchases:[],sales:[],contents:[]};
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+
+function setSyncStatus(state, msg){
+  const dot=document.getElementById('sync-dot');
+  const txt=document.getElementById('sync-msg');
+  dot.className='sync-dot'+(state==='loading'?' loading':state==='error'?' error':'');
+  txt.textContent=msg;
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+async function loadSheet(sheetName, callback){
+  setSyncStatus('loading','同步中...');
+  try{
+    const res=await fetch(API+'?sheet='+sheetName);
+    const raw=await res.json();
+    const cleaned=Array.isArray(raw)?raw.filter(r=>r.id&&r.id!==''):[];
+    callback(cleaned);
+    setSyncStatus('ok','已同步');
+  }catch(e){
+    setSyncStatus('error','同步失败');
+  }
+}
+
+async function postSheet(sheetName, action, payload){
+  setSyncStatus('loading','保存中...');
+  try{
+    await fetch(API,{method:'POST',body:JSON.stringify({sheet:sheetName,action,...payload})});
+    setSyncStatus('ok','已保存 ✓');
+    showToast('已保存到 Google Sheets ✓');
+  }catch(e){
+    setSyncStatus('error','保存失败');
+    showToast('保存失败，请重试');
+  }
+}
+
+function switchTab(t){
+  currentTab=t;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{
+    const names=['products','customers','suppliers','purchase','sales','content','ai'];
+    b.classList.toggle('active',names[i]===t);
+  });
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+t).classList.add('active');
+  hideAllForms();
+  if(t==='products') loadSheet('Products',db=>{data.products=db;renderProducts();updateCatFilter();});
+  if(t==='customers') loadSheet('Customers',db=>{data.customers=db;renderCustomers();});
+  if(t==='suppliers') loadSheet('Suppliers',db=>{data.suppliers=db;renderSuppliers();});
+  if(t==='purchase') loadSheet('PurchaseOrders',db=>{data.purchases=db;renderPurchases();});
+  if(t==='sales') loadSheet('SalesOrders',db=>{data.sales=db;renderSales();});
+  if(t==='content') loadSheet('Content',db=>{data.contents=db;renderContent();});
+  if(t==='ai') loadAllForAI();
+}
+
+function fabAction(){
+  const map={products:'product',customers:'customer',suppliers:'supplier',purchase:'purchase',sales:'sales',content:'content'};
+  if(map[currentTab]) showForm(map[currentTab]);
+}
+
+async function loadAllForAI(){
+  setSyncStatus('loading','加载数据...');
+  await Promise.all([
+    loadSheet('Products',db=>{data.products=db;}),
+    loadSheet('Customers',db=>{data.customers=db;}),
+    loadSheet('Suppliers',db=>{data.suppliers=db;}),
+    loadSheet('PurchaseOrders',db=>{data.purchases=db;}),
+    loadSheet('SalesOrders',db=>{data.sales=db;}),
+  ]);
+  renderAIStats();
+  setSyncStatus('ok','数据就绪');
+}
+
+function showForm(type){
+  const f=document.getElementById(type+'-form');
+  if(f){f.style.display='block';setTimeout(()=>f.scrollIntoView({behavior:'smooth',block:'start'}),50);}
+  editing[type]=null; clearForm(type);
+  document.getElementById('fab').style.display='none';
+}
+function hideForm(type){
+  const f=document.getElementById(type+'-form');
+  if(f)f.style.display='none';
+  editing[type]=null;
+  document.getElementById('fab').style.display='flex';
+}
+function hideAllForms(){
+  ['product','customer','supplier','purchase','sales','content'].forEach(hideForm);
+  document.getElementById('fab').style.display='flex';
+}
+function clearForm(type){
+  const f=document.getElementById(type+'-form');
+  if(f)f.querySelectorAll('input,textarea,select').forEach(el=>{
+    if(el.tagName==='SELECT')el.selectedIndex=0; else el.value='';
+  });
+}
+
+function v(id){const e=document.getElementById(id);return e?e.value.trim():'';}
+function n(id){const e=document.getElementById(id);return e?parseFloat(e.value)||0:0;}
+
+function tagR(r){const m={S:'tag-red',A:'tag-amber',B:'tag-green',C:'tag-gray'};return r?`<span class="tag ${m[r]||'tag-gray'}">${r}级</span>`:'';}
+function tagC(c){const m={A:'tag-green',B:'tag-blue',C:'tag-amber',D:'tag-red'};return c?`<span class="tag ${m[c]||'tag-gray'}">${c}级</span>`:'';}
+function tagS(s){const m={'待付款':'tag-amber','已付款':'tag-green','运输中':'tag-blue','已到货':'tag-green','备货中':'tag-gray','首购':'tag-blue','复购':'tag-green'};return s?`<span class="tag ${m[s]||'tag-gray'}">${s}</span>`:'';}
+
+function emptyHTML(msg){return `<div class="empty"><div class="empty-icon">📭</div>${msg}</div>`;}
+
+async function saveProduct(){
+  const p={id:editing.product||uid(),sku:v('p-sku'),brand:v('p-brand'),name:v('p-name'),category:v('p-category'),country:v('p-country'),hs:v('p-hs'),supplier:v('p-supplier'),moq:v('p-moq'),cost:n('p-cost'),landed:n('p-landed'),retail:n('p-retail'),wholesale:n('p-wholesale'),stock:n('p-stock'),avail:n('p-avail'),rank:v('p-rank'),hazard:v('p-hazard'),cpnp:v('p-cpnp'),reason:v('p-reason'),source:v('p-source'),notes:v('p-notes'),updatedAt:Date.now()};
+  if(!p.name&&!p.sku){alert('请填写产品名称或SKU');return;}
+  await postSheet('Products','save',{data:p});
+  if(editing.product){const i=data.products.findIndex(x=>x.id===editing.product);if(i>-1)data.products[i]=p;}else data.products.unshift(p);
+  hideForm('product');renderProducts();updateCatFilter();
+}
+function editProduct(id){
+  const p=data.products.find(x=>x.id===id);if(!p)return;
+  showForm('product');editing.product=id;
+  document.getElementById('product-form-title').textContent='编辑产品';
+  ['sku','brand','name','category','country','hs','supplier','moq','cost','landed','retail','wholesale','stock','avail','reason','source','notes'].forEach(k=>{const el=document.getElementById('p-'+k);if(el)el.value=p[k]||'';});
+  document.getElementById('p-rank').value=p.rank||'';
+  document.getElementById('p-hazard').value=p.hazard||'否';
+  document.getElementById('p-cpnp').value=p.cpnp||'';
+}
+async function delItem(arr,id,sheet,render){
+  if(!confirm('确认删除？'))return;
+  await postSheet(sheet,'delete',{id});
+  const i=arr.findIndex(x=>x.id===id);if(i>-1)arr.splice(i,1);
+  render();
+}
+function renderProducts(){
+  const q=document.getElementById('product-search').value.toLowerCase();
+  const cat=document.getElementById('product-filter-cat').value;
+  const list=data.products.filter(p=>(!q||(p.name+p.brand+p.sku).toLowerCase().includes(q))&&(!cat||p.category===cat));
+  const el=document.getElementById('product-list');
+  if(!list.length){el.innerHTML=emptyHTML('暂无产品。点击右下角 + 开始录入');return;}
+  el.innerHTML=list.map(p=>{
+    const margin=p.retail&&p.landed?Math.round((p.retail-p.landed)/p.retail*100):null;
+    return `<div class="card">
+      <div class="card-header">
+        <div style="flex:1;min-width:0">
+          <div class="card-title">${p.brand?p.brand+' · ':''}${p.name||p.sku} ${tagR(p.rank)}</div>
+          <div class="card-sub">${[p.sku,p.country,p.category].filter(Boolean).join(' · ')}</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-icon" onclick="editProduct('${p.id}')">✏️</button>
+          <button class="btn btn-icon btn-danger" onclick="delItem(data.products,'${p.id}','Products',renderProducts)">🗑</button>
+        </div>
+      </div>
+      <div class="card-meta">
+        ${p.cost?`<span class="meta-chip">采购 <strong>€${p.cost}</strong></span>`:''}
+        ${p.retail?`<span class="meta-chip">零售 <strong>€${p.retail}</strong></span>`:''}
+        ${margin!==null?`<span class="meta-chip">毛利 <strong>${margin}%</strong></span>`:''}
+        ${p.stock?`<span class="meta-chip">库存 <strong>${p.stock}</strong></span>`:''}
+        ${p.cpnp?`<span class="tag tag-green">CPNP ${p.cpnp}</span>`:''}
+        ${p.hazard==='是'?'<span class="tag tag-red">危险品</span>':''}
+      </div>
+      ${p.reason?`<div style="margin-top:8px;font-size:13px;color:var(--text2)"><strong style="color:var(--text)">采购原因：</strong>${p.reason}</div>`:''}
+      ${p.source?`<div style="margin-top:4px;font-size:13px;color:var(--text2)"><strong style="color:var(--text)">需求来源：</strong>${p.source}</div>`:''}
+    </div>`;
+  }).join('');
+}
+function updateCatFilter(){
+  const cats=[...new Set(data.products.map(p=>p.category).filter(Boolean))];
+  const sel=document.getElementById('product-filter-cat');
+  sel.innerHTML='<option value="">全部</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+}
+
+async function saveCustomer(){
+  const c={id:editing.customer||uid(),name:v('c-name'),contact:v('c-contact'),platform:v('c-platform'),mainProduct:v('c-main-product'),avgAmount:n('c-avg-amount'),avgCycle:n('c-avg-cycle'),credit:v('c-credit'),lastOrder:v('c-last-order'),birthday:v('c-birthday'),profit:n('c-profit'),preferred:v('c-preferred'),notes:v('c-notes'),updatedAt:Date.now()};
+  if(!c.name){alert('请填写客户姓名');return;}
+  await postSheet('Customers','save',{data:c});
+  if(editing.customer){const i=data.customers.findIndex(x=>x.id===editing.customer);if(i>-1)data.customers[i]=c;}else data.customers.unshift(c);
+  hideForm('customer');renderCustomers();
+}
+function editCustomer(id){
+  const c=data.customers.find(x=>x.id===id);if(!c)return;
+  showForm('customer');editing.customer=id;
+  document.getElementById('c-name').value=c.name||'';document.getElementById('c-contact').value=c.contact||'';document.getElementById('c-platform').value=c.platform||'';document.getElementById('c-main-product').value=c.mainProduct||'';document.getElementById('c-avg-amount').value=c.avgAmount||'';document.getElementById('c-avg-cycle').value=c.avgCycle||'';document.getElementById('c-credit').value=c.credit||'A';document.getElementById('c-last-order').value=c.lastOrder||'';document.getElementById('c-birthday').value=c.birthday||'';document.getElementById('c-profit').value=c.profit||'';document.getElementById('c-preferred').value=c.preferred||'';document.getElementById('c-notes').value=c.notes||'';
+}
+function renderCustomers(){
+  const q=document.getElementById('customer-search').value.toLowerCase();
+  const list=data.customers.filter(c=>!q||(c.name+c.platform).toLowerCase().includes(q));
+  const el=document.getElementById('customer-list');
+  if(!list.length){el.innerHTML=emptyHTML('暂无客户数据');return;}
+  const now=Date.now();
+  el.innerHTML=list.map(c=>{
+    const days=c.lastOrder?Math.floor((now-new Date(c.lastOrder).getTime())/86400000):null;
+    const overdue=days&&c.avgCycle&&days>c.avgCycle;
+    return `<div class="card" style="${overdue?'border-color:var(--warning)':''}">
+      <div class="card-header">
+        <div style="flex:1"><div class="card-title">${c.name} ${tagC(c.credit)}</div><div class="card-sub">${[c.platform,c.mainProduct].filter(Boolean).join(' · ')}</div></div>
+        <div class="card-actions">
+          <button class="btn btn-icon" onclick="editCustomer('${c.id}')">✏️</button>
+          <button class="btn btn-icon btn-danger" onclick="delItem(data.customers,'${c.id}','Customers',renderCustomers)">🗑</button>
+        </div>
+      </div>
+      <div class="card-meta">
+        ${c.avgAmount?`<span class="meta-chip">均单 <strong>€${c.avgAmount}</strong></span>`:''}
+        ${c.avgCycle?`<span class="meta-chip">周期 <strong>${c.avgCycle}天</strong></span>`:''}
+        ${c.profit?`<span class="meta-chip">利润贡献 <strong>€${c.profit}</strong></span>`:''}
+        ${days!==null?`<span class="meta-chip">距上次采购 <strong style="${overdue?'color:var(--warning)':''}">${days}天${overdue?' ⚠️':''}</strong></span>`:''}
+      </div>
+      ${c.notes?`<div style="margin-top:8px;font-size:13px;color:var(--text2)">${c.notes.slice(0,80)}${c.notes.length>80?'...':''}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+async function saveSupplier(){
+  const s={id:editing.supplier||uid(),name:v('s-name'),country:v('s-country'),contact:v('s-contact'),whatsapp:v('s-whatsapp'),email:v('s-email'),payment:v('s-payment'),moq:v('s-moq'),leadTime:n('s-lead'),oem:v('s-oem'),odm:v('s-odm'),score:v('s-score'),quality:v('s-quality'),notes:v('s-notes'),updatedAt:Date.now()};
+  if(!s.name){alert('请填写供应商名称');return;}
+  await postSheet('Suppliers','save',{data:s});
+  if(editing.supplier){const i=data.suppliers.findIndex(x=>x.id===editing.supplier);if(i>-1)data.suppliers[i]=s;}else data.suppliers.unshift(s);
+  hideForm('supplier');renderSuppliers();
+}
+function editSupplier(id){
+  const s=data.suppliers.find(x=>x.id===id);if(!s)return;
+  showForm('supplier');editing.supplier=id;
+  ['name','country','contact','whatsapp','email','payment','moq'].forEach(k=>{const el=document.getElementById('s-'+k);if(el)el.value=s[k]||'';});
+  document.getElementById('s-lead').value=s.leadTime||'';document.getElementById('s-oem').value=s.oem||'否';document.getElementById('s-odm').value=s.odm||'否';document.getElementById('s-score').value=s.score||'5';document.getElementById('s-quality').value=s.quality||'';document.getElementById('s-notes').value=s.notes||'';
+}
+function renderSuppliers(){
+  const q=document.getElementById('supplier-search').value.toLowerCase();
+  const list=data.suppliers.filter(s=>!q||(s.name+s.country).toLowerCase().includes(q));
+  const el=document.getElementById('supplier-list');
+  if(!list.length){el.innerHTML=emptyHTML('暂无供应商数据');return;}
+  el.innerHTML=list.map(s=>`<div class="card">
+    <div class="card-header">
+      <div style="flex:1"><div class="card-title">${s.name} <span style="font-size:13px">${'⭐'.repeat(parseInt(s.score)||0)}</span></div><div class="card-sub">${[s.country,s.contact].filter(Boolean).join(' · ')}</div></div>
+      <div class="card-actions">
+        <button class="btn btn-icon" onclick="editSupplier('${s.id}')">✏️</button>
+        <button class="btn btn-icon btn-danger" onclick="delItem(data.suppliers,'${s.id}','Suppliers',renderSuppliers)">🗑</button>
+      </div>
+    </div>
+    <div class="card-meta">
+      ${s.whatsapp?`<span class="meta-chip">WA <strong>${s.whatsapp}</strong></span>`:''}
+      ${s.moq?`<span class="meta-chip">MOQ <strong>${s.moq}</strong></span>`:''}
+      ${s.leadTime?`<span class="meta-chip">发货 <strong>${s.leadTime}天</strong></span>`:''}
+      ${s.oem==='是'?'<span class="tag tag-blue">OEM</span>':''}
+      ${s.odm==='是'?'<span class="tag tag-blue">ODM</span>':''}
+    </div>
+    ${s.quality?`<div style="margin-top:8px;font-size:13px;color:var(--danger)">⚠️ ${s.quality.slice(0,60)}</div>`:''}
+  </div>`).join('');
+}
+
+async function savePurchase(){
+  const p={id:editing.purchase||uid(),number:v('po-number'),supplier:v('po-supplier'),date:v('po-date'),amount:n('po-amount'),freight:n('po-freight'),weight:n('po-weight'),eta:v('po-eta'),payStatus:v('po-pay-status'),logistics:v('po-logistics'),skus:v('po-skus'),reason:v('po-reason'),updatedAt:Date.now()};
+  if(!p.supplier&&!p.number){alert('请填写订单号或供应商');return;}
+  await postSheet('PurchaseOrders','save',{data:p});
+  if(editing.purchase){const i=data.purchases.findIndex(x=>x.id===editing.purchase);if(i>-1)data.purchases[i]=p;}else data.purchases.unshift(p);
+  hideForm('purchase');renderPurchases();
+}
+function renderPurchases(){
+  const q=document.getElementById('purchase-search').value.toLowerCase();
+  const f=document.getElementById('purchase-filter').value;
+  const list=data.purchases.filter(p=>(!q||(p.number+p.supplier).toLowerCase().includes(q))&&(!f||(p.payStatus===f||p.logistics===f)));
+  const el=document.getElementById('purchase-list');
+  if(!list.length){el.innerHTML=emptyHTML('暂无采购订单');return;}
+  el.innerHTML=list.map(p=>{
+    const total=(parseFloat(p.amount)||0)+(parseFloat(p.freight)||0);
+    return `<div class="card">
+      <div class="card-header">
+        <div style="flex:1"><div class="card-title">${p.number||'未编号'} · ${p.supplier}</div><div class="card-sub">${p.date||''} ${p.eta?'→ ETA '+p.eta:''}</div></div>
+        <button class="btn btn-icon btn-danger" onclick="delItem(data.purchases,'${p.id}','PurchaseOrders',renderPurchases)">🗑</button>
+      </div>
+      <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${tagS(p.payStatus)} ${tagS(p.logistics)}</div>
+      <div class="card-meta">
+        <span class="meta-chip">采购 <strong>€${parseFloat(p.amount||0).toFixed(2)}</strong></span>
+        ${p.freight?`<span class="meta-chip">运费 <strong>€${parseFloat(p.freight).toFixed(2)}</strong></span>`:''}
+        <span class="meta-chip">合计 <strong>€${total.toFixed(2)}</strong></span>
+        ${p.weight?`<span class="meta-chip">重量 <strong>${p.weight}kg</strong></span>`:''}
+      </div>
+      ${p.skus?`<div style="margin-top:8px;font-size:13px;color:var(--text2)">${p.skus}</div>`:''}
+      ${p.reason?`<div style="margin-top:4px;font-size:13px;color:var(--text2)"><strong style="color:var(--text)">原因：</strong>${p.reason}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+async function saveSales(){
+  const s={id:editing.sales||uid(),customer:v('so-customer'),date:v('so-date'),products:v('so-products'),amount:n('so-amount'),profit:n('so-profit'),repurchase:v('so-repurchase'),nextOrder:v('so-next'),channel:v('so-channel'),notes:v('so-notes'),updatedAt:Date.now()};
+  if(!s.customer){alert('请填写客户名称');return;}
+  await postSheet('SalesOrders','save',{data:s});
+  if(editing.sales){const i=data.sales.findIndex(x=>x.id===editing.sales);if(i>-1)data.sales[i]=s;}else data.sales.unshift(s);
+  hideForm('sales');renderSales();
+}
+function renderSales(){
+  const q=document.getElementById('sales-search').value.toLowerCase();
+  const list=data.sales.filter(s=>!q||(s.customer+s.products).toLowerCase().includes(q));
+  const el=document.getElementById('sales-list');
+  if(!list.length){el.innerHTML=emptyHTML('暂无销售订单');return;}
+  const now=Date.now();
+  el.innerHTML=list.map(s=>{
+    const due=s.nextOrder&&new Date(s.nextOrder).getTime()<now;
+    return `<div class="card" style="${due?'border-color:var(--warning)':''}">
+      <div class="card-header">
+        <div style="flex:1"><div class="card-title">${s.customer} ${tagS(s.repurchase)} ${due?'<span class="tag tag-amber">待跟进</span>':''}</div><div class="card-sub">${[s.date,s.channel].filter(Boolean).join(' · ')}</div></div>
+        <button class="btn btn-icon btn-danger" onclick="delItem(data.sales,'${s.id}','SalesOrders',renderSales)">🗑</button>
+      </div>
+      <div class="card-meta">
+        ${s.amount?`<span class="meta-chip">金额 <strong>€${parseFloat(s.amount).toFixed(2)}</strong></span>`:''}
+        ${s.profit?`<span class="meta-chip">利润 <strong>€${parseFloat(s.profit).toFixed(2)}</strong></span>`:''}
+        ${s.nextOrder?`<span class="meta-chip">下次预计 <strong>${s.nextOrder}</strong></span>`:''}
+      </div>
+      ${s.products?`<div style="margin-top:8px;font-size:13px;color:var(--text2)">${s.products}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+async function saveContent(){
+  const c={id:editing.content||uid(),product:v('ct-product'),platform:v('ct-platform'),title:v('ct-title'),body:v('ct-body'),img:v('ct-img'),video:v('ct-video'),review:v('ct-review'),updatedAt:Date.now()};
+  if(!c.product&&!c.title){alert('请填写关联产品或标题');return;}
+  await postSheet('Content','save',{data:c});
+  if(editing.content){const i=data.contents.findIndex(x=>x.id===editing.content);if(i>-1)data.contents[i]=c;}else data.contents.unshift(c);
+  hideForm('content');renderContent();
+}
+function renderContent(){
+  const q=document.getElementById('content-search').value.toLowerCase();
+  const f=document.getElementById('content-filter').value;
+  const list=data.contents.filter(c=>(!q||(c.product+c.title).toLowerCase().includes(q))&&(!f||c.platform===f));
+  const el=document.getElementById('content-list');
+  if(!list.length){el.innerHTML=emptyHTML('暂无内容数据');return;}
+  el.innerHTML=list.map(c=>`<div class="card">
+    <div class="card-header">
+      <div style="flex:1"><div class="card-title">${c.title||c.product} <span class="tag tag-blue">${c.platform}</span></div><div class="card-sub">${c.product}</div></div>
+      <button class="btn btn-icon btn-danger" onclick="delItem(data.contents,'${c.id}','Content',renderContent)">🗑</button>
+    </div>
+    ${c.body?`<div style="margin-top:8px;font-size:13px;color:var(--text2);line-height:1.5">${c.body.slice(0,120)}${c.body.length>120?'...':''}</div>`:''}
+    <div class="card-meta" style="margin-top:8px">
+      ${c.img?'<span class="tag tag-gray">📷 图片</span>':''}
+      ${c.video?'<span class="tag tag-gray">🎬 视频</span>':''}
+      ${c.review?'<span class="tag tag-green">⭐ 客户评价</span>':''}
+    </div>
+  </div>`).join('');
+}
+
+function renderAIStats(){
+  const totalProfit=data.sales.reduce((s,x)=>s+(parseFloat(x.profit)||0),0);
+  document.getElementById('ai-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">产品 SKU</div><div class="stat-val">${data.products.length}</div></div>
+    <div class="stat-card"><div class="stat-label">客户数</div><div class="stat-val">${data.customers.length}</div></div>
+    <div class="stat-card"><div class="stat-label">供应商</div><div class="stat-val">${data.suppliers.length}</div></div>
+    <div class="stat-card"><div class="stat-label">累计利润</div><div class="stat-val">€${Math.round(totalProfit)}</div></div>
+  `;
+}
+
+async function sendAI(){
+  const inp=document.getElementById('ai-input');
+  const q=inp.value.trim();if(!q)return;
+  inp.value='';
+  appendMsg(q,'user');
+  const thinking=appendMsg('正在分析...','bot');
+  const summary=buildSummary();
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,system:`你是Fabio的AI供应链助手。以下是实时数据库数据：\n\n${summary}\n\n用中文简洁回答。如果数据库为空，提示先录入数据。像有经验的供应链顾问一样直接有用。`,messages:[{role:'user',content:q}]})});
+    const d=await res.json();
+    thinking.querySelector('.bubble').textContent=d.content?.[0]?.text||'未获得有效回复';
+  }catch(e){
+    thinking.querySelector('.bubble').textContent='连接失败，请重试';
+  }
+}
+function quickAsk(q){document.getElementById('ai-input').value=q;sendAI();}
+function appendMsg(text,role){
+  const div=document.createElement('div');
+  div.className=`ai-msg ${role}`;
+  div.innerHTML=`<div class="bubble">${text}</div>`;
+  const chat=document.getElementById('ai-chat-window');
+  chat.appendChild(div);chat.scrollTop=chat.scrollHeight;
+  return div;
+}
+function buildSummary(){
+  return [
+    `产品(${data.products.length}): `+data.products.map(p=>`${p.name||p.sku} 采购€${p.cost} 零售€${p.retail} 库存${p.stock} 原因:${p.reason}`).join(' | '),
+    `客户(${data.customers.length}): `+data.customers.map(c=>`${c.name} ${c.platform} 均单€${c.avgAmount} 周期${c.avgCycle}天 上次:${c.lastOrder}`).join(' | '),
+    `供应商(${data.suppliers.length}): `+data.suppliers.map(s=>`${s.name} 评分${s.score} 发货${s.leadTime}天`).join(' | '),
+    `采购单(${data.purchases.length}): `+data.purchases.map(p=>`${p.number} ${p.supplier} €${p.amount} ${p.payStatus}`).join(' | '),
+    `销售单(${data.sales.length}): `+data.sales.map(s=>`${s.customer} €${s.amount} 利润€${s.profit} 下次:${s.nextOrder}`).join(' | '),
+  ].join('\n');
+}
+
+loadSheet('Products',db=>{data.products=db;renderProducts();updateCatFilter();});
+</script>
+</body>
+</html>
